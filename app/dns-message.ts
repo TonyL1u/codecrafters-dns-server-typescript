@@ -1,3 +1,5 @@
+import { QTypeEnum, QClassEnum } from './types';
+
 interface DNSHeader {
 	/**
 	 * **Packet Identifier**
@@ -105,7 +107,11 @@ interface DNSHeader {
 	ARCOUNT: number;
 }
 
-interface DNSQuestion {}
+interface DNSQuestion {
+	name: string;
+	type: QTypeEnum;
+	class: QClassEnum;
+}
 
 interface DNSAnswer {}
 
@@ -115,17 +121,17 @@ const padZero = (source: number, maxLength: number) => {
 
 export class DNSMessage {
 	#header?: DNSHeader;
-	#question?: DNSQuestion;
+	#questions?: DNSQuestion[];
 	#answer?: DNSAnswer;
 
 	constructor(data?: {
 		header?: DNSHeader;
-		question?: DNSQuestion;
+		questions?: DNSQuestion[];
 		answer?: DNSAnswer;
 	}) {
-		const { header, question, answer } = data || {};
+		const { header, questions, answer } = data || {};
 		this.#header = header;
-		this.#question = question;
+		this.#questions = questions;
 		this.#answer = answer;
 	}
 
@@ -155,7 +161,39 @@ export class DNSMessage {
 		return header;
 	}
 
+	get questions() {
+		if (!this.#questions) return Buffer.alloc(0);
+
+		const questions = this.#questions.map(
+			({ name, type, class: qClass }) => {
+				const nameBuf = Buffer.concat(
+					name
+						.split('.')
+						.map((label) =>
+							Buffer.concat([
+								Buffer.from([label.length]),
+								Buffer.from(label)
+							])
+						)
+				);
+				const typeBuf = Buffer.alloc(2);
+				typeBuf.writeUInt16BE(type);
+				const classBuf = Buffer.alloc(2);
+				classBuf.writeUInt16BE(qClass);
+
+				return Buffer.concat([
+					nameBuf,
+					Buffer.from('\x00'),
+					typeBuf,
+					classBuf
+				]);
+			}
+		);
+
+		return Buffer.concat(questions);
+	}
+
 	toBuffer() {
-		return Buffer.concat([this.header]);
+		return Buffer.concat([this.header, this.questions]);
 	}
 }
