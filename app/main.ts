@@ -1,4 +1,5 @@
 import * as dgram from 'dgram';
+import { DNSMessage } from './dns-message';
 
 // You can use print statements as follows for debugging, they'll be visible when running tests.
 console.log('Logs from your program will appear here!');
@@ -13,7 +14,25 @@ udpSocket.on('message', (data: Buffer, remoteAddr: dgram.RemoteInfo) => {
 		console.log(
 			`Received data from ${remoteAddr.address}:${remoteAddr.port}`
 		);
-		const response = Buffer.from('');
+		const message = new DNSMessage({
+			header: {
+				ID: 1234,
+				QR: 1,
+				OPCODE: 0,
+				AA: 0,
+				TC: 0,
+				RD: 0,
+				RA: 0,
+				Z: 0,
+				RCODE: 0,
+				QDCOUNT: 0,
+				ANCOUNT: 0,
+				NSCOUNT: 0,
+				ARCOUNT: 0
+			}
+		});
+		const response = message.toBuffer();
+
 		udpSocket.send(response, remoteAddr.port, remoteAddr.address);
 	} catch (e) {
 		console.log(`Error sending data: ${e}`);
