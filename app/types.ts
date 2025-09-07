@@ -1,4 +1,4 @@
-export enum QTypeEnum {
+export enum RRTypeEnum {
 	/** a host address */
 	A = 1,
 	/** an authoritative name server */
@@ -33,7 +33,7 @@ export enum QTypeEnum {
 	TXT
 }
 
-export enum QClassEnum {
+export enum RRClassEnum {
 	/** the Internet */
 	IN = 1,
 	/** the CSNET class (Obsolete - used only for examples in some obsolete RFCs) */

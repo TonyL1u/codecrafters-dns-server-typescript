@@ -1,7 +1,7 @@
 import * as dgram from 'dgram';
 
 import { DNSMessage } from './dns-message';
-import { QClassEnum, QTypeEnum } from './types';
+import { RRClassEnum, RRTypeEnum } from './types';
 
 // You can use print statements as follows for debugging, they'll be visible when running tests.
 console.log('Logs from your program will appear here!');
@@ -28,15 +28,25 @@ udpSocket.on('message', (data: Buffer, remoteAddr: dgram.RemoteInfo) => {
 				Z: 0,
 				RCODE: 0,
 				QDCOUNT: 1,
-				ANCOUNT: 0,
+				ANCOUNT: 1,
 				NSCOUNT: 0,
 				ARCOUNT: 0
 			},
 			questions: [
 				{
 					name: 'codecrafters.io',
-					type: QTypeEnum.A,
-					class: QClassEnum.IN
+					type: RRTypeEnum.A,
+					class: RRClassEnum.IN
+				}
+			],
+			answers: [
+				{
+					name: 'codecrafters.io',
+					type: RRTypeEnum.A,
+					class: RRClassEnum.IN,
+					ttl: 60,
+					length: 4,
+					data: '8.8.8.8'
 				}
 			]
 		});

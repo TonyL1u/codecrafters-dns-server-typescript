@@ -1,4 +1,4 @@
-import { QTypeEnum, QClassEnum } from './types';
+import { RRTypeEnum, RRClassEnum } from './types';
 
 interface DNSHeader {
 	/**
@@ -109,30 +109,37 @@ interface DNSHeader {
 
 interface DNSQuestion {
 	name: string;
-	type: QTypeEnum;
-	class: QClassEnum;
+	type: RRTypeEnum;
+	class: RRClassEnum;
 }
 
-interface DNSAnswer {}
+interface DNSAnswer extends DNSQuestion {
+	ttl: number;
+	length: number;
+	data: string;
+}
 
-const padZero = (source: number, maxLength: number) => {
-	return source.toString(2).padEnd(maxLength, '0');
+const createBigEndian = (size: number, value: number) => {
+	const buffer = Buffer.alloc(size);
+	buffer.writeUint16BE(value);
+
+	return buffer;
 };
 
 export class DNSMessage {
 	#header?: DNSHeader;
 	#questions?: DNSQuestion[];
-	#answer?: DNSAnswer;
+	#answers?: DNSAnswer[];
 
 	constructor(data?: {
 		header?: DNSHeader;
 		questions?: DNSQuestion[];
-		answer?: DNSAnswer;
+		answers?: DNSAnswer[];
 	}) {
-		const { header, questions, answer } = data || {};
+		const { header, questions, answers } = data || {};
 		this.#header = header;
 		this.#questions = questions;
-		this.#answer = answer;
+		this.#answers = answers;
 	}
 
 	get header() {
@@ -165,8 +172,8 @@ export class DNSMessage {
 		if (!this.#questions) return Buffer.alloc(0);
 
 		const questions = this.#questions.map(
-			({ name, type, class: qClass }) => {
-				const nameBuf = Buffer.concat(
+			({ name, type, class: _class }) => {
+				const nameBE = Buffer.concat(
 					name
 						.split('.')
 						.map((label) =>
@@ -176,16 +183,14 @@ export class DNSMessage {
 							])
 						)
 				);
-				const typeBuf = Buffer.alloc(2);
-				typeBuf.writeUInt16BE(type);
-				const classBuf = Buffer.alloc(2);
-				classBuf.writeUInt16BE(qClass);
+				const typeBE = createBigEndian(2, type);
+				const classBE = createBigEndian(2, _class);
 
 				return Buffer.concat([
-					nameBuf,
+					nameBE,
 					Buffer.from('\x00'),
-					typeBuf,
-					classBuf
+					typeBE,
+					classBE
 				]);
 			}
 		);
@@ -193,7 +198,45 @@ export class DNSMessage {
 		return Buffer.concat(questions);
 	}
 
+	get answers() {
+		if (!this.#answers) return Buffer.alloc(0);
+
+		const answers = this.#answers.map(
+			({ name, type, class: _class, ttl, length, data }) => {
+				const nameBE = Buffer.concat(
+					name
+						.split('.')
+						.map((label) =>
+							Buffer.concat([
+								Buffer.from([label.length]),
+								Buffer.from(label)
+							])
+						)
+				);
+				const typeBE = createBigEndian(2, type);
+				const classBE = createBigEndian(2, _class);
+				const ttlBE = createBigEndian(4, ttl);
+				const lengthBE = createBigEndian(2, length);
+				const dataBE = Buffer.concat(
+					data.split('.').map((seg) => Buffer.from([+seg]))
+				);
+
+				return Buffer.concat([
+					nameBE,
+					Buffer.from('\x00'),
+					typeBE,
+					classBE,
+					ttlBE,
+					lengthBE,
+					dataBE
+				]);
+			}
+		);
+
+		return Buffer.concat(answers);
+	}
+
 	toBuffer() {
-		return Buffer.concat([this.header, this.questions]);
+		return Buffer.concat([this.header, this.questions, this.answers]);
 	}
 }
